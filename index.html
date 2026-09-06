@@ -126,8 +126,13 @@
     </div>
 
     <div class="g2">
-      <div class="fg"><label>Dimensions</label><input id="dim" oninput="gen()" placeholder="H: 89.5 cm · W: 28 cm"></div>
-      <div class="fg"><label>Gallery / Hall</label><input id="gal" oninput="gen()" placeholder="Gallery 24 — Ground Floor"></div>
+      <div class="fg"><label>Dimensions (EN)</label><input id="dim" oninput="gen()" placeholder="H: 89.5 cm · W: 28 cm"></div>
+      <div class="fg"><label>Dimensions (AR)</label><input id="dimar" dir="rtl" oninput="gen()" placeholder="الارتفاع: 89.5 سم · العرض: 28 سم"></div>
+    </div>
+
+    <div class="g2">
+      <div class="fg"><label>Gallery / Hall (EN)</label><input id="gal" oninput="gen()" placeholder="Gallery 24 — Ground Floor"></div>
+      <div class="fg"><label>Gallery / Hall (AR)</label><input id="galar" dir="rtl" oninput="gen()" placeholder="قاعة 24 — الطابق الأرضي"></div>
     </div>
 
     <div class="fg"><label>Description (EN)</label><textarea id="den" rows="3" oninput="gen()"></textarea></div>
@@ -159,7 +164,7 @@
       1. Fill in the form. The JS output updates live.<br>
       2. Click <strong style="color:var(--goldh)">Copy to Clipboard</strong>.<br>
       3. Open <code style="color:var(--teal)">js/artifacts-data.js</code> and paste the object inside the <code style="color:var(--teal)">window.ARTIFACTS_DATA = [&nbsp;…&nbsp;]</code> array.<br>
-      4. For <strong style="color:var(--goldh)">glImg</strong>: upload the JSesh/museum glyph photo anywhere (Cloudinary, GitHub, museum CDN) and paste the URL into the "Glyph Image URL" field.
+      4. For <strong style="color:var(--goldh)">Glyph Image</strong>: either place the SVG/photo in <code style="color:var(--teal)">images/artifacts-svg/</code> and use a relative path like <code style="color:var(--teal)">images/artifacts-svg/name.svg</code>, or upload it anywhere (Cloudinary, GitHub, museum CDN) and paste the full URL instead.
     </p>
   </div>
 
@@ -215,11 +220,15 @@ function addInsc() {
 
     <div class="fg">
       <label>
-        Option A — Glyph Photo URL
+        Option A — Glyph Image (local file or remote URL)
         <span style="color:var(--teal);font-size:.6rem;text-transform:none;letter-spacing:0"> (JSesh export / museum image)</span>
       </label>
-      <input type="url" class="insc-glImg" placeholder="https://…/inscription-front.jpg"
+      <input type="text" class="insc-glImg" placeholder="images/artifacts-svg/ramesses-front.svg  —or—  https://…/photo.jpg"
         oninput="gen();previewGlyph(this,'prev-${n}')">
+      <div class="tip" style="margin-top:4px">
+        Local file → <code style="color:var(--teal)">images/artifacts-svg/filename.svg</code> (relative to the frontend root, no leading slash)<br>
+        Remote file → full <code style="color:var(--teal)">https://…</code> link
+      </div>
       <div id="prev-${n}" class="glyph-preview"><img src="" alt="glyph preview"></div>
     </div>
 
@@ -228,7 +237,7 @@ function addInsc() {
         Optional link on the glyph photo
         <span style="color:var(--muted);font-size:.6rem;text-transform:none;letter-spacing:0"> (leave blank if none)</span>
       </label>
-      <input type="url" class="insc-glImgLink" placeholder="https://…/full-resolution" oninput="gen()">
+      <input type="text" class="insc-glImgLink" placeholder="https://…/full-resolution" oninput="gen()">
     </div>
 
     <div class="fg" style="margin-top:4px">
@@ -243,13 +252,50 @@ function addInsc() {
 
     <div class="g2">
       <div class="fg"><label>MdC (Manuel de Codage)</label><input class="insc-mdc" placeholder="wsjr nTr aA nb AbDw" oninput="gen()" style="font-family:monospace"></div>
-      <div class="fg"><label>Transliteration</label><input class="insc-tlit" placeholder="Wsjr nṯr ꜥꜣ nb ꜣbḏw" oninput="gen()" style="font-style:italic"></div>
+      <div class="fg">
+        <label>
+          Transliteration
+          <span style="color:var(--teal);font-size:.6rem;text-transform:none;letter-spacing:0"> — type shortcuts, auto-converts live</span>
+        </label>
+        <input class="insc-tlit" placeholder="Wsjr nṯr ꜥꜣ nb ꜣbḏw" oninput="convertTlitLive(this)" style="font-style:italic">
+        <div class="tip">
+          Shortcuts: <code style="color:var(--teal)">A</code>→ꜣ &nbsp;
+          <code style="color:var(--teal)">a</code>→ꜥ &nbsp;
+          <code style="color:var(--teal)">H</code>→ḥ &nbsp;
+          <code style="color:var(--teal)">x</code>→ḫ &nbsp;
+          <code style="color:var(--teal)">X</code>→ẖ &nbsp;
+          <code style="color:var(--teal)">S</code>→š &nbsp;
+          <code style="color:var(--teal)">T</code>→ṯ &nbsp;
+          <code style="color:var(--teal)">D</code>→ḏ
+        </div>
+      </div>
     </div>
 
     <div class="fg"><label>Translation (EN)</label><textarea class="insc-trans-en" rows="2" oninput="gen()"></textarea></div>
     <div class="fg"><label>Translation (AR)</label><textarea class="insc-trans-ar" rows="2" dir="rtl" oninput="gen()"></textarea></div>
   `;
   wrap.appendChild(div);
+  gen();
+}
+
+/* ── Transliteration shorthand → Unicode (live, as you type) ──
+   A → ꜣ (aleph)     a → ꜥ (ayin)
+   H → ḥ             x → ḫ
+   X → ẖ              S → š
+   T → ṯ              D → ḏ
+   1-to-1 character swap, so cursor position never needs adjusting.
+────────────────────────────────────────────────────────────── */
+const TLIT_MAP = { A:'ꜣ', a:'ꜥ', H:'ḥ', x:'ḫ', X:'ẖ', S:'š', T:'ṯ', D:'ḏ' };
+function convertTlitShorthand(str) {
+  return str.replace(/[AaHxXSTD]/g, ch => TLIT_MAP[ch]);
+}
+function convertTlitLive(input) {
+  const pos = input.selectionStart;
+  const converted = convertTlitShorthand(input.value);
+  if (converted !== input.value) {
+    input.value = converted;
+    input.setSelectionRange(pos, pos); // same length in → same length out, cursor holds
+  }
   gen();
 }
 
@@ -305,9 +351,11 @@ function gen() {
     matar:   document.getElementById('matar').value.trim() || undefined,
     disc:    document.getElementById('disc').value.trim() || undefined,
     discar:  document.getElementById('discar').value.trim() || undefined,
-    dim:     document.getElementById('dim').value.trim() || undefined,
-    gal:     document.getElementById('gal').value.trim() || undefined,
-    den:     document.getElementById('den').value.trim() || undefined,
+    dim:     document.getElementById('dim').value.trim()   || undefined,
+    dimar:   document.getElementById('dimar').value.trim() || undefined,
+    gal:     document.getElementById('gal').value.trim()   || undefined,
+    galar:   document.getElementById('galar').value.trim() || undefined,
+    den:     document.getElementById('den').value.trim()   || undefined,
     dar:     document.getElementById('dar').value.trim() || undefined,
     images,
     inscriptions,
@@ -332,7 +380,7 @@ function copyOut() {
 /* ── Clear ───────────────────────────────────────── */
 function clearAll() {
   if (!confirm('Clear everything and start fresh?')) return;
-  ['id','en','ar','dyn','dynar','mat','matar','disc','discar','dim','gal','den','dar']
+  ['id','en','ar','dyn','dynar','mat','matar','disc','discar','dim','dimar','gal','galar','den','dar']
     .forEach(function(k){ document.getElementById(k).value = k==='id'?'em-07':''; });
   document.getElementById('museum').value = 'egyptian';
   document.getElementById('imgs-wrap').innerHTML = '';
